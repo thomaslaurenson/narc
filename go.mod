@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	github.com/creack/pty v1.1.24
-	github.com/elazarl/goproxy v1.9.4
+	github.com/elazarl/goproxy v1.9.5
 	github.com/spf13/cobra v1.10.2
 	golang.org/x/term v0.48.0
 )
