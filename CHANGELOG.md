@@ -69,8 +69,8 @@
 ### Fixed
 
 - Shell prompt integration for bash and zsh
-- Running `narc shell` inside VS Code no longer crashes the terminal
-- Starting `narc shell` inside an existing `narc shell` session now exits
+- Running narc shell inside VS Code no longer crashes the terminal
+- Starting narc shell inside an existing narc shell session now exits
 - Terminal state is now restored exactly once on exit
 
 ## 0.5.0 - 2026-04-07
@@ -82,6 +82,12 @@
 - SIGHUP handling so background sessions shut down cleanly
 - Output directory check before a recording session starts
 
+### Changed
+
+- Improved the PROMPT_COMMAND comment in the shell command to clarify the filter and re-inject pattern
+- Tests now run in parallel for faster CI
+- Fixed the certmgr idempotency test to call the real function rather than duplicating logic
+
 ### Fixed
 
 - Read and write timeouts to the proxy server to prevent hung connections
@@ -90,21 +96,15 @@
 - Unmatched request log is now flushed to disk before closing to prevent data loss
 - Proxy environment variable output is now correctly quoted for safe copy-paste into a shell
 
-### Changed
-
-- Improved the PROMPT_COMMAND comment in the shell command to clarify the filter and re-inject pattern
-- Tests now run in parallel for faster CI
-- Fixed the certmgr idempotency test to call the real function rather than duplicating logic
-
 ## 0.4.0 - 2026-03-30
 
 ### Changed
 
-- Rewrote `narc shell` using a pseudo-terminal (`creack/pty`)
-- Rewrote `narc shell` prompt to show `(narc)` prefix
-- Rewrote `narc shell` exit printing spurious error and usage block
+- Rewrote narc shell using a pseudo-terminal (creack/pty)
+- Rewrote narc shell prompt to show (narc) prefix
+- Rewrote narc shell exit printing spurious error and usage block
 - Switched CA certificate generation from RSA-4096 to ECDSA P-256
-- Tightened file permissions on `access_rules.json` to `0600`
+- Tightened file permissions on access_rules.json to 0600
 
 ## 0.3.0 - 2026-03-25
 
@@ -116,9 +116,9 @@
 
 ### Added
 
-- Migrated to `pyproject.toml`
-- Added `uv` for dependency management
-- Switched linting to `ruff`
+- Migrated to pyproject.toml
+- Added uv for dependency management
+- Switched linting to ruff
 
 ## 0.1.0 - 2024-01-01
 
