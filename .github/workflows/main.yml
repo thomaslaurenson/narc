@@ -8,9 +8,9 @@ on:
       - "**.go"
       - go.mod
       - go.sum
-      - .goreleaser*.yml
-      - .gpipe.yml
       - Makefile
+      - ".goreleaser*.yml"
+      - .gpipe.yml
 
 concurrency:
   group: main-${{ github.ref }}
@@ -22,10 +22,8 @@ permissions:
 jobs:
   lint:
     uses: ./.github/workflows/lint.yml
-
   test:
     uses: ./.github/workflows/test.yml
-
   prerelease:
     needs: [lint, test]
     uses: ./.github/workflows/prerelease.yml

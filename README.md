@@ -6,116 +6,54 @@
 
 ![Go Version](https://img.shields.io/github/go-mod/go-version/thomaslaurenson/narc?style=flat&logo=go) ![Code Coverage](https://img.shields.io/badge/Coverage-78.6%25-blue?style=flat&logo=go)
 
-The Nectar Access Rules Creator, or `narc`, is a tool to help construct OpenStack Access Rules for Application Credentials.
+The Nectar Access Rules Creator, or narc, intercepts OpenStack API traffic to construct least-privilege Access Rules for Application Credentials
 
-## What?!
+## Overview
 
-- **Application Credentials** (AppCreds) allow software to authenticate to OpenStack without using a password
-- **Access Rules** restrict an AppCred to only the exact API calls it needs
-- Figuring out which access rules are needed is hard - most users fall back to "Unrestricted"
-- `narc` intercepts your OpenStack API traffic, analyses it, and generates a ready-to-use `access_rules.json`
+An OpenStack Application Credential lets software authenticate without a password, and its Access Rules restrict it to the exact API calls it needs. Working out which calls those are is hard, so most users fall back to an unrestricted credential. narc runs your tools through a local proxy, records the OpenStack API calls they make, and writes them as a ready-to-use `access_rules.json`.
 
-## Inspiration
-
-[`iamlive`](https://github.com/iann0036/iamlive) is an amazing tool that shows AWS users the exact IAM permissions their CLI commands require. `narc` does the same thing for OpenStack.
+narc is released for Linux, macOS and Windows. It records any tool that uses the standard proxy and CA certificate variables, such as the OpenStack CLI, Terraform and the OpenStack SDK for Python. `narc shell` needs a Unix terminal, so on Windows use `narc run`.
 
 ## Installation
 
-Download a pre-built binary from the [releases page](https://github.com/thomaslaurenson/narc/releases). For easier install, use the bash installer script:
+narc is a single binary. Download one from the [releases page](https://github.com/thomaslaurenson/narc/releases), or use the installer script:
 
 ```sh
 curl -fsSL https://github.com/thomaslaurenson/narc/releases/latest/download/install.sh | bash
 ```
 
-Or the PowerShell installer script if on Windows:
+On Windows, use the PowerShell installer script:
 
-```ps
+```powershell
 irm https://github.com/thomaslaurenson/narc/releases/latest/download/install.ps1 | iex
 ```
 
-Install from source:
+You can also install with Go:
 
 ```sh
 go install github.com/thomaslaurenson/narc@latest
 ```
 
-## Quickstart
+To build from a clone, which needs the Go version named in `go.mod`, run `make build`. It writes the binary to `dist/narc`.
 
-### Wrap a command
+## Usage
 
-`narc run` wraps a subprocess and intercepts all OpenStack API calls made during its lifetime:
+### Record one command
+
+Use this to build the rules for one tool or script. narc runs the command through its proxy, and writes the rules when the command exits:
 
 ```sh
 narc run -- openstack server list
 ```
 
-Results are written to `~/.narc/access_rules.json` when the wrapped command exits. Subprocess stdout is suppressed by default; use `--show-output` to see it.
-
-### Background mode
-
-Run the proxy in the background and configure your shell manually:
-
-```sh
-narc run --background
-# narc prints the export commands to run in your shell, e.g.:
-#   export https_proxy=http://127.0.0.1:9099
-#   export HTTPS_PROXY=http://127.0.0.1:9099
-#   export http_proxy=http://127.0.0.1:9099
-#   export HTTP_PROXY=http://127.0.0.1:9099
-#   export SSL_CERT_FILE=~/.narc/ca.pem
-#   export REQUESTS_CA_BUNDLE=~/.narc/ca.pem
-#   export OS_CACERT=~/.narc/ca.pem
-
-# Run your tools...
-openstack server list
-terraform apply
-
-# Stop narc with Ctrl-C; access_rules.json will be written on exit.
-```
-
-### Interactive shell session
-
-`narc shell` launches your default shell with the proxy already configured. Run as many commands as you like, then type `exit` or press Ctrl-D:
-
-```sh
-thomas@t1000:~$ narc shell
-[*] Proxy listening on http://127.0.0.1:9099
-
-+----------------------------------------+
-|      narc is recording this session    |
-|      Type 'exit' or Ctrl-D to stop     |
-+----------------------------------------+
-(narc) thomas@t1000:~$ openstack server list
-(narc) thomas@t1000:~$ openstack network list
-(narc) thomas@t1000:~$ exit
-
-[*] Shutting down...
-[*] Done. 6 unique access rule(s) written to /home/thomas/.narc/access_rules.json
-```
-
-> **Note:** Running `narc shell` inside an existing `narc shell` is not supported and will exit with an error. Use `narc run -- <cmd>` to record a specific command from within an active session if needed.
-
-## Usage examples
-
-### OpenStack CLI
-
-```sh
-narc run -- openstack project list
-```
-
-### Terraform
+The command's standard output is hidden, and `--show-output` shows it. Its errors always show. Any tool works the same way:
 
 ```sh
 narc run -- terraform apply
-```
-
-### Python (OpenStack SDK)
-
-```sh
 narc run -- python my_openstack_script.py
 ```
 
-### Results
+The rules go to `~/.narc/access_rules.json`:
 
 ```json
 [
@@ -132,46 +70,88 @@ narc run -- python my_openstack_script.py
 ]
 ```
 
+Pass the file to a new Application Credential to restrict it to those calls:
+
+```sh
+openstack application credential create --access-rules ~/.narc/access_rules.json my-app
+```
+
+### Record a shell session
+
+Use this to record several commands in a row. `narc shell` starts your shell with the proxy already set up, and records until you type `exit` or press Ctrl-D:
+
+```console
+thomas@t1000:~$ narc shell
+[*] Proxy listening on http://127.0.0.1:9099
+
++----------------------------------------+
+|      narc is recording this session    |
+|      Type 'exit' or Ctrl-D to stop     |
++----------------------------------------+
+(narc) thomas@t1000:~$ openstack server list
+(narc) thomas@t1000:~$ openstack network list
+(narc) thomas@t1000:~$ exit
+
+[*] Shutting down...
+[*] Done. 6 unique access rule(s) written to /home/thomas/.narc/access_rules.json
+```
+
+The `(narc)` prefix appears in bash, zsh (with or without oh-my-zsh) and fish. Other shells, such as sh and dash, show the banner only. So do prompt frameworks that draw their own prompt, such as Starship, Powerlevel10k, oh-my-posh, Spaceship and Prezto. To show your own indicator there, check `NARC_RECORDING`, which is `1` inside a session.
+
+A `narc shell` cannot start inside another one. Inside a session, use `narc run -- <command>` to record one command on its own.
+
+### Record from another terminal
+
+Use this when narc cannot start the tools itself, such as a tool launched from an editor. narc prints the variables to set, then records until you stop it:
+
+```console
+$ narc run --background
+[*] Proxy listening on http://127.0.0.1:9099
+[*] Running in background with PID 261029
+[*] Run the following in your shell:
+  export https_proxy='http://127.0.0.1:9099'
+  export HTTPS_PROXY='http://127.0.0.1:9099'
+  export http_proxy='http://127.0.0.1:9099'
+  export HTTP_PROXY='http://127.0.0.1:9099'
+  export SSL_CERT_FILE='/home/jdoe/.narc/ca.pem'
+  export REQUESTS_CA_BUNDLE='/home/jdoe/.narc/ca.pem'
+  export OS_CACERT='/home/jdoe/.narc/ca.pem'
+```
+
+Run the exports in the other terminal, then your tools. Press Ctrl-C in narc's terminal, or `kill` the PID it printed, and narc writes the rules. `narc run` and `narc shell` set the same variables for you.
+
+Run `narc --help` for every command and flag.
+
 ## Configuration
 
-`narc` stores its configuration in `~/.narc/narc.json`. The file is created with defaults on first run.
+narc keeps its configuration in `~/.narc/narc.json`, which it creates with defaults on first run:
 
 ```json
 {
     "proxy_port": 9099,
-    "output_file": "~/.narc/access_rules.json",
-    "log_file": "~/.narc/unmatched_requests.log"
+    "output_file": "/home/jdoe/.narc/access_rules.json",
+    "log_file": "/home/jdoe/.narc/unmatched_requests.log"
 }
 ```
 
-## Environment variables
+`log_file` collects the requests narc could not match to a service in the OpenStack catalog. `--port` overrides `proxy_port` for one run, and `--port 0` picks any free port.
 
-When `narc run` wraps a subprocess, it injects the following into the child's environment:
+narc reads HTTPS traffic by acting as a local certificate authority. On first run it generates `~/.narc/ca.pem`, valid for 2 years and renewed when it is within 30 days of expiry. The variables above point your tools at it, so nothing needs installing.
 
-| Variable | Value |
-|---|---|
-| `https_proxy` / `HTTPS_PROXY` | `http://127.0.0.1:<port>` |
-| `http_proxy` / `HTTP_PROXY` | `http://127.0.0.1:<port>` |
-| `SSL_CERT_FILE` | `~/.narc/ca.pem` |
-| `REQUESTS_CA_BUNDLE` | `~/.narc/ca.pem` |
-| `OS_CACERT` | `~/.narc/ca.pem` |
+## Development
 
-## Shell prompt integration
+narc needs the Go version named in `go.mod`. `make help` lists every target. Before you push, run everything CI runs:
 
-`narc shell` injects a `(narc)` prefix into your prompt so you always know a recording session is active. Support varies by shell:
+```sh
+make ci
+```
 
-| Shell | Support | Method |
-|---|---|---|
-| bash | Full | `--rcfile` injection after `.bashrc` loads |
-| zsh | Full | `ZDOTDIR` override |
-| zsh + oh-my-zsh | Full | `ZDOTDIR` override + persistent `precmd` hook |
-| fish | Full | `SHELL_PROMPT_PREFIX` (native fish variable) |
-| sh / dash / other | Banner only | No prompt prefix, session banner is the indicator |
+## Credits
 
-**Unsupported prompt frameworks (Starship, Powerlevel10k, oh-my-posh, Spaceship, Prezto):**
+narc follows [`iamlive`](https://github.com/iann0036/iamlive), which shows AWS users the exact IAM permissions their CLI commands need. narc does the same for OpenStack.
 
-These frameworks manage their own prompt rendering and cannot be reliably injected from outside. The `(narc)` prefix will not appear in your prompt if you use them. The session banner at startup is always shown regardless. If you use one of these frameworks, you can add your own indicator using the `NARC_RECORDING` environment variable, which is always set to `1` inside a narc session:
+## Disclaimer
 
-## CA certificate
+narc is an independent project. It is not affiliated with, authorised by or endorsed by the OpenInfra Foundation, the Nectar Research Cloud or the Australian Research Data Commons (ARDC).
 
-`narc` uses a local CA certificate to perform HTTPS interception (MITM). The certificate is generated automatically at `~/.narc/ca.pem` on first run and is valid for 2 years (auto-renewed when expiry is within 30 days). No manual setup is required.
+OpenStack is a registered trademark of the OpenInfra Foundation. All other trademarks are the property of their respective owners.
