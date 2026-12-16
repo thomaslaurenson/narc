@@ -44,7 +44,7 @@ file suitable for use with OpenStack Application Credential access rules.`,
 	root.SetOut(out)
 	root.SetErr(errw)
 
-	root.PersistentFlags().BoolVar(&a.debug, "debug", false, "enable debug logging")
+	root.PersistentFlags().BoolVar(&a.debug, "debug", false, "write diagnostics to stderr")
 	root.PersistentFlags().IntVar(&a.port, "port", 0, "proxy port, 0 for any free port (overrides narc.json)")
 
 	root.AddCommand(a.newRunCmd(), a.newShellCmd(), newVersionCmd())

@@ -62,6 +62,14 @@ func (a *App) newRunCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "run",
 		Short: "Record OpenStack API calls made by a command and generate access rules",
+		Example: `  # Record one command and write its access rules
+  narc run -- openstack server list
+
+  # Record a script and show its output
+  narc run --show-output -- python my_openstack_script.py
+
+  # Start the proxy and print the variables to set by hand
+  narc run --background`,
 		// Checked as an argument validator rather than in RunE, so a missing
 		// command fails before narc.json is read or created.
 		Args: func(_ *cobra.Command, args []string) error {
